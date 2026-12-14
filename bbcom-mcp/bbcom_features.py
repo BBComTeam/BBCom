@@ -31,9 +31,27 @@ def register(mcp, rpc, format_result):
         return call('protocol_validate_template' if action == 'validate' else 'protocol_template_import', {'content': content})
 
     @mcp.tool()
-    def bbcom_protocol_start(direction: Literal['send', 'receive'], path: str, template: dict[str, Any], exact_length: int | None = None) -> str:
-        """Start real GUI-engine X/YMODEM transfer on connected serial port, exclusively reserving raw bytes. Nonblocking: retain sessionId and use status/wait/cancel. Send path must exist; receive path must be NEW. XMODEM receive retains padding unless exact_length is supplied. YMODEM uses header length. Start device's matching transfer first. No automatic firmware commands."""
-        return call('protocol_start', {'direction': direction, 'path': path, 'template': template, 'exactLength': exact_length})
+    def bbcom_protocol_start(
+        direction: Literal['send', 'receive'], path: str, template: dict[str, Any],
+        exact_length: int | None = None, startup_header: str = '', target: str = '',
+        append_startup_crlf: bool = True,
+    ) -> str:
+        """Start a serial X/YMODEM transfer and retain sessionId for status/wait/cancel.
+        path is on the PC. Receive needs a new path. XMODEM retains padding unless
+        exact_length is given. YMODEM uses its header length. If firmware needs a
+        command first, set startup_header (e.g. 'xsnd {target}') and target (device
+        path/address). BBCom sends it on a fresh line by default. Set append_startup_crlf
+        false to control endings yourself. Omit the header for a device already ready.
+        Check protocol_start.startupHeader in capabilities before using this option.
+        """
+        args = {'direction': direction, 'path': path, 'template': template, 'exactLength': exact_length}
+        if ('{target}' in startup_header) != bool(target.strip()) or any(c in target for c in '\r\n\0'):
+            return json.dumps({'type': 'error', 'message': 'Supply a single-line target only with a {target} placeholder, and never leave it empty.'})
+        if startup_header:
+            # Match the UI. Expand escapes before inserting literal device paths.
+            header = startup_header.replace(r'\r', '\r').replace(r'\n', '\n').replace(r'\t', '\t')
+            args.update(startupHeader=header.replace('{target}', target), appendStartupCrlf=append_startup_crlf)
+        return call('protocol_start', args)
 
     @mcp.tool()
     def bbcom_protocol_status(session_id: str = '') -> str:
@@ -63,8 +81,8 @@ def register(mcp, rpc, format_result):
             time.sleep(min(.25, max(0, deadline - time.monotonic())))
 
     @mcp.tool()
-    def bbcom_notes(action: Literal['status', 'configure', 'add', 'edit', 'remove', 'clear', 'undo', 'select', 'save'], arguments: dict[str, Any] | None = None) -> str:
-        """Operate actual Notes UI. Discover arguments with capabilities. Add uses stable noteKey from bbcom_logs(read); editing requires configure(enabled=true). Remove/clear modify memory only; save commits. save(path=NEW .txt) snapshots full annotated log; omitted path saves opened documents. No automatic overwrite/replay conflict discard."""
+    def bbcom_notes(action: Literal['status', 'configure', 'add', 'edit', 'remove', 'clear', 'undo', 'select', 'save', 'marker'], arguments: dict[str, Any] | None = None) -> str:
+        """Operate actual Notes UI. Discover arguments with capabilities. Configure fourClicks=true for four-click insertion. Status returns markerVisible per note. Action marker takes key and visible (boolean) to set the local waveform preference without editing the log. Add uses stable noteKey from bbcom_logs(read); editing requires configure(enabled=true). Remove/clear modify memory only; save commits. save(path=NEW .txt) snapshots full annotated log; omitted path saves opened documents. No automatic overwrite/replay conflict discard."""
         return call('notes_' + action, arguments)
 
     @mcp.tool()

@@ -33,11 +33,39 @@ class FeaturesTest(unittest.TestCase):
         names = {t.name for t in tools}
         self.assertTrue(self.registry.tools.keys() <= names)
         start = next(t for t in tools if t.name == 'bbcom_protocol_start')
+        self.assertTrue({'startup_header', 'target', 'append_startup_crlf'} <= start.inputSchema['properties'].keys())
+        notes = next(t for t in tools if t.name == 'bbcom_notes')
+        self.assertIn('marker', notes.inputSchema['properties']['action']['enum'])
         self.assertEqual(set(start.inputSchema['required']), {'direction', 'path', 'template'})
 
     def test_start_maps_fields_and_does_not_wait_or_launch_cli(self):
         self.registry.tools['bbcom_protocol_start']('receive', r'D:\new.bin', {'id': 'test'}, 129)
         self.assertEqual(self.calls, [('protocol_start', {'direction': 'receive', 'path': r'D:\new.bin', 'template': {'id': 'test'}, 'exactLength': 129}, 35)])
+
+    def test_startup_command_uses_same_rpc_and_preserves_device_paths(self):
+        start = self.registry.tools['bbcom_protocol_start']
+        start('receive', r'D:\motor.csv', {}, startup_header='xsnd {target}', target='/data/motor.csv')
+        self.assertEqual(self.calls, [('protocol_start', {
+            'direction': 'receive', 'path': r'D:\motor.csv', 'template': {}, 'exactLength': None,
+            'startupHeader': 'xsnd /data/motor.csv', 'appendStartupCrlf': True,
+        }, 35)])
+        start('send', 'fw.bin', {}, startup_header=r'write\t{target}\r\n',
+              target=r'flash:\new\test', append_startup_crlf=False)
+        self.assertEqual(self.calls[-1][1]['startupHeader'], 'write\tflash:\\new\\test\r\n')
+        self.assertFalse(self.calls[-1][1]['appendStartupCrlf'])
+
+    def test_invalid_targets_never_start_a_transfer(self):
+        for header, target in [('xsnd {target}', ''), ('', 'x'), ('xsnd', 'x'), ('xsnd {target}', 'a\nb')]:
+            result = self.registry.tools['bbcom_protocol_start']('receive', 'f', {}, startup_header=header, target=target)
+            self.assertEqual(json.loads(result)['type'], 'error')
+        self.assertEqual(self.calls, [])
+
+    def test_note_gesture_and_marker_routing(self):
+        notes = self.registry.tools['bbcom_notes']
+        notes('configure', {'fourClicks': True})
+        notes('marker', {'key': 'sample', 'visible': False})
+        self.assertEqual(self.calls, [('notes_configure', {'fourClicks': True}, 35),
+                                      ('notes_marker', {'key': 'sample', 'visible': False}, 35)])
 
     def test_errors_propagate_and_cancel_is_session_specific(self):
         self.response = {'type': 'rpc', 'rpc': {'ok': False, 'error': 'Session is no longer current'}}

@@ -1,20 +1,10 @@
 # BBCom MCP Server 安装指南
 
-## 前置要求
+## 安装并连接
 
-- Python 3.10+
-- [uv](https://docs.astral.sh/uv/) 包管理器
-- [BBCom](https://github.com/BBComTeam/BBCom) 串口通信工具（需运行中以使用完整功能）
-
-## 安装运行
-
-```bash
-# 使用 uvx 直接运行（推荐）
-uvx --directory . bbcom-mcp
-
-# 或使用 uv run
-uv --directory . run bbcom-mcp
-```
+1. 下载或克隆 [BBCom 仓库](https://github.com/BBComTeam/BBCom)，保留完整的 `bbcom-mcp` 目录。安装 [uv](https://docs.astral.sh/uv/) 或使用 Python 3.10 及以上版本。
+2. 启动 BBCom。在终端模式中选择 TCP 服务器，监听 `127.0.0.1` 和一个空闲端口，启用镜像并连接。镜像可以控制设备和写入文件，请仅允许可信客户端访问。终端及其他 Plus 功能需要相应授权。
+3. 配置支持 stdio 的 MCP 客户端，更新后重启 MCP 服务。使用 Python 直接启动的方法见[英文指南](README.md#configuration)。
 
 ## CodeBuddy 配置
 
@@ -35,11 +25,14 @@ uv --directory . run bbcom-mcp
 
 将 `<bbcom-mcp-path>` 替换为 bbcom-mcp 目录的实际路径。
 
-## 提供的工具
+## 常用工具
 
 | 工具 | 说明 |
 |------|------|
-| `bbcom_version` | 获取 MCP 服务器版本 |
+| `bbcom_capabilities` | 查询当前实例支持的操作及参数 |
+| `bbcom_protocol_templates` / `bbcom_protocol_start` | 获取模板，启动串口传输，可指定启动指令和设备路径 |
+| `bbcom_protocol_status` / `bbcom_protocol_wait` / `bbcom_protocol_cancel` | 按会话查询、等待、取消 |
+| `bbcom_logs` / `bbcom_notes` / `bbcom_waveform` | 读取日志，操作笔记、波形标记和图表 |
 | `bbcom_status` | 查询 BBCom 连接状态 |
 | `bbcom_list_ports` | 列出可用串口 |
 | `bbcom_get_config` | 获取当前配置 |
@@ -74,12 +67,11 @@ uv --directory . run bbcom-mcp
 
 ## 验证安装
 
-启动后可使用 `bbcom_version` 工具验证：
+先调用 `bbcom_status` 确认镜像状态，再调用 `bbcom_capabilities` 查看 `result.operations`。应用与 MCP 可以独立更新，请以实际返回的操作和参数为准。
 
-```
-> bbcom_version
-{
-  "name": "bbcom-mcp",
-  "version": "1.0.0"
-}
-```
+MCP 1.3.0 配合新版 BBCom v2.1.1 提供以下选项。
+
+- `bbcom_protocol_start` 的 `startup_header` 可填 `xsnd {target}`，`target` 填设备路径，`path` 填电脑端路径。默认在新行发送指令。设备已经准备好时，省略启动指令和目标参数。
+- `bbcom_notes` 的 `configure` 操作可传 `{"fourClicks":true}` 选择四击插入。用 `status` 读取笔记的 `key`，再向 `marker` 传 `{"key":"实际键值","visible":false}` 隐藏该笔记的波形标记。此操作只改变本机显示偏好。
+
+更多示例见[工具和 CLI 指南](FEATURES.md)。

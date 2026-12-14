@@ -4,11 +4,9 @@ MCP (Model Context Protocol) server for [BBCom](https://github.com/BBComTeam/BBC
 
 ## Features
 
-The matching 2026-10-26 BBCom build adds live protocol, Notes, waveform, Timer,
-Traffic, ADB, Com Proxy, RTT, terminal and command-panel automation. See
-[feature tools and CLI guide](FEATURES.md). Restart MCP after updating, then
-call `bbcom_capabilities` to discover the running application's support.
-The new `bbcom-rpc` / `bbcom_cli.py` CLI shares the same live runtime as MCP.
+**MCP 1.3.0** adds serial transfer startup commands, per-note waveform marker visibility and the choice of double-click or four-click insertion. These options require a matching BBCom build. Existing transfers without a startup command keep their previous request format.
+
+See the [feature tools and CLI guide](FEATURES.md) for Protocols, Notes, Waveform, Timer, Traffic, ADB, Com Proxy, RTT, Terminal and command presets. [中文安装指南](llms-install.md)
 
 - **Query Status**: Check if BBCom is running, mirror mode status, serial connection info
 - **Read Serial Data**: Connect to mirror TCP port and read real-time serial data
@@ -24,7 +22,7 @@ The new `bbcom-rpc` / `bbcom_cli.py` CLI shares the same live runtime as MCP.
 
 ## Prerequisites
 
-- [BBCom](https://github.com/BBComTeam/BBCom) v1.4.9+ installed and running
+- [BBCom](https://github.com/BBComTeam/BBCom) installed and running. For the full v2.1.1 feature set, use a matching build with Terminal and the required Plus features enabled.
 - [uv](https://docs.astral.sh/uv/getting-started/installation/) (recommended) **or** Python 3.10+ with pip
 
 ## Installation
@@ -111,20 +109,22 @@ The server automatically searches for `bbcom.exe` in:
 1. Open BBCom
 2. Go to Terminal mode
 3. Select TCP type, Server role
-4. Set listen address (e.g., `127.0.0.1`) and port (e.g., `5000`)
+4. Bind to `127.0.0.1` and a free port (e.g. `5000`). The mirror can control devices and write files. Keep it private.
 5. Check "Enable Mirror" checkbox
 6. Click Connect
 
 ### Step 2: LLM Auto-Discovery
 
-Once the MCP server is configured, the LLM can:
+Restart the MCP client after updating. Call `bbcom_capabilities` to discover the live operations and argument names. Then try these tools.
 
 1. Call `bbcom_status` to check if BBCom mirror is active
 2. Call `bbcom_mirror_read` with the discovered port to read serial data
 3. Call `bbcom_mirror_send_and_read` to send commands and capture responses
 4. Call `bbcom_mirror_read_until` to wait for specific patterns
 
-## Available Tools
+## Core tools
+
+For the remaining tools see the [live automation reference](FEATURES.md#tool-reference).
 
 ### Status & Configuration
 

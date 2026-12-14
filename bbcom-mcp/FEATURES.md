@@ -1,15 +1,50 @@
-# Live BBCom feature automation (2026-10-26)
+# Live BBCom feature automation
 
-These tools require the matching updated BBCom build, a running **main window**, and its enabled TCP mirror. Restart this MCP server after updating its source. The package/application version numbers were intentionally not changed; discover support with `bbcom_capabilities`, not a version-number comparison alone.
+**MCP 1.3.0 · BBCom v2.1.1** · [Setup](README.md) · [中文安装指南](llms-install.md)
 
-The server now registers **47 MCP tools**, including 21 feature tools added in `bbcom_features.py`. `bbcom_capabilities` returns the live catalog of **81 operations** with exact camelCase argument names. Existing serial/mirror/BBLog tools remain available.
+These tools use a running BBCom main window and its TCP mirror. Restart the MCP server after updating. Use `bbcom_capabilities` to check `result.operations` on the connected build. The app and server update independently. Desktop features still require their usual permissions and edition.
+
+### Receive a file with a startup command
+
+1. Call `bbcom_protocol_templates`. Use the full object with `id` equal to `bbcom.xmodem` in `result.builtin` as `template`.
+2. Check that `result.operations.protocol_start.args` in capabilities includes `startupHeader`. Use a connected serial port with Com Proxy stopped and a new PC destination.
+3. Pass the following arguments to `bbcom_protocol_start` **along with the template**. This example assumes the device implements `xsnd` and reports an 8192-byte file.
+
+```json
+{
+  "direction": "receive",
+  "path": "D:/Logs/motor.csv",
+  "startup_header": "xsnd {target}",
+  "target": "/data/motor.csv",
+  "append_startup_crlf": true,
+  "exact_length": 8192
+}
+```
+
+The server expands `\r`, `\n` and `\t` in the header before substituting the literal device path or address. The app sends the command once, on a fresh line by default, before the handshake. Do not send it separately. Omit the header and target for an already prepared device or an older build. Without a header the server sends the original RPC fields only.
+
+Keep `result.sessionId` to wait, check progress or cancel. After cancellation, wait for `active=false` before retrying. For the CLI, use the native fields `startupHeader` (already expanded, e.g. `xsnd /data/motor.csv`), `appendStartupCrlf` and `exactLength` in the argument file.
+
+### Inspect or change note markers
+
+Call `bbcom_notes` with the following arguments. Check for `notes_marker` in capabilities first.
+
+| Action | Example `arguments` | Effect |
+|---|---|---|
+| `status` | `{"limit": 100}` | Read `fourClicks` and each note's `key`, `entry.timestamp` and `markerVisible`. |
+| `configure` | `{"fourClicks": true}` | Choose four clicks for insertion in logs and waveforms. Use `false` for double-click. Editing has its own `enabled` flag. |
+| `marker` | `{"key": "<key from status>", "visible": false}` | Hide one marker locally. Use `true` to restore it. Repeating the same request is safe. |
+
+The marker setting is available in read-only replay. It does not edit or save the note. A visible marker needs a nonempty note and a chart covering the log timestamp.
+
+## Tool reference
 
 | Tool | Operations |
 |---|---|
 | `bbcom_capabilities` | Live operation discovery |
 | `bbcom_protocol_templates` / `bbcom_protocol_template` | Built-in/user templates; validate/import/export/remove JSONC |
 | `bbcom_protocol_start` / `status` / `wait` / `cancel` | Real XMODEM/YMODEM engine, session-scoped progress/events and cancellation |
-| `bbcom_notes` | Status/configure/add/edit/remove/clear/undo/select/save |
+| `bbcom_notes` | Status/configure/marker/add/edit/remove/clear/undo/select/save |
 | `bbcom_logs` | Read paged retained rows, clear current view, replay annotated logs |
 | `bbcom_log_recording` | Serial Save Log, including embedded Notes; explicit stop/save decision |
 | `bbcom_binary_recording` | Raw serial recording start/stop |
@@ -26,7 +61,7 @@ The server now registers **47 MCP tools**, including 21 feature tools added in `
 
 1. `bbcom_capabilities()` — inspect actual support and argument names.
 2. `bbcom_protocol_templates()` — obtain a complete template. Default built-in IDs: `bbcom.xmodem-sum8`, `bbcom.xmodem`, `bbcom.xmodem-1k`, `bbcom.ymodem`.
-3. Prepare the device using existing mirror tools and wait for its READY response.
+3. For this send example, first put the device in receive mode and wait for its ready response.
 4. `bbcom_protocol_start(direction="send", path="D:\\test\\payload.bin", template=<returned template>)`.
 5. Retain `sessionId`; call `bbcom_protocol_wait(session_id=..., timeout_seconds=30)`. Timeout **does not** cancel. A superseded session is an error, never another session's success.
 6. Verify device RESULT and SHA-256 independently; completed protocol state is not a file hash assertion.
